@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Clima</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1d6fd6">
+  <meta name="apple-mobile-web-app-title" content="Clima">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <style>
+    /* Colores del modo claro */
+    :root {
+      --bg: #f3f6fb; --card: #ffffff; --text: #101828; --muted: #475467;
+      --accent: #1d5fbf; --accent-text: #ffffff; --border: #d0d5dd;
+      --warn-bg: #fff4d6; --warn-text: #5c4300;
+    }
+    /* Colores del modo oscuro (según el dispositivo) */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1220; --card: #162033; --text: #f2f4f7; --muted: #c0c8d6;
+        --accent: #7db4ff; --accent-text: #0b1220; --border: #344054;
+        --warn-bg: #3a2f0b; --warn-text: #ffe9a8;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { font-size: 18px; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+               env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    main { max-width: 480px; margin: 0 auto; padding: 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    h1 { font-size: 1.4rem; margin: 0; }
+    .seg { display: inline-flex; border: 2px solid var(--accent); border-radius: 10px; overflow: hidden; }
+    .seg button {
+      background: transparent; color: var(--accent); border: 0;
+      min-height: 44px; min-width: 44px; padding: 0 10px; font: inherit; font-weight: 600;
+    }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+    form { display: flex; gap: 8px; margin-top: 16px; }
+    input[type="search"] {
+      flex: 1; min-width: 0; min-height: 48px; padding: 0 12px; font: inherit;
+      color: var(--text); background: var(--card);
+      border: 2px solid var(--border); border-radius: 10px;
+    }
+    .btn {
+      min-height: 48px; padding: 0 16px; font: inherit; font-weight: 600;
+      color: var(--accent-text); background: var(--accent);
+      border: 0; border-radius: 10px;
+    }
+    #geoBtn { width: 100%; margin-top: 8px; }
+    #status { margin: 12px 0 0; padding: 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
+    #status.warn { background: var(--warn-bg); color: var(--warn-text); border-color: transparent; }
+    #weather { margin-top: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    #placeName { font-size: 1.2rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+    .now { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    #icon { font-size: 4rem; line-height: 1; }
+    #temp { font-size: 4rem; font-weight: 700; line-height: 1; }
+    #desc { font-size: 1.2rem; margin: 8px 0 0; }
+    .muted { color: var(--muted); }
+    .info { margin: 6px 0 0; }
+    .unit { margin-top: 12px; }
+    h2 { font-size: 1.1rem; margin: 20px 0 4px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+    .day { font-weight: 600; text-transform: capitalize; }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .ico { font-size: 1.8rem; }
+    .temps { font-weight: 600; text-align: end; min-width: 4.5rem; }
+    footer { margin: 20px 0 8px; font-size: 0.8rem; color: var(--muted); text-align: center; }
+    footer a { color: var(--accent); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 data-i18n="title"></h1>
+    <!-- Botones de idioma -->
+    <div class="seg" id="langs" role="group" data-i18n-aria="language"></div>
+  </header>
+  <!-- Cuadro de búsqueda -->
+  <form id="searchForm">
+    <input type="search" id="q" data-i18n-placeholder="placeholder" data-i18n-aria="placeholder" autocomplete="off">
+    <button class="btn" type="submit" data-i18n="search"></button>
+  </form>
+  <button class="btn" id="geoBtn" type="button" data-i18n="useLocation"></button>
+  <!-- Mensajes -->
+  <p id="status" role="status" hidden></p>
+  <!-- Pantalla del clima -->
+  <section id="weather" hidden>
+    <p id="placeName"></p>
+    <div class="now">
+      <span id="icon" aria-hidden="true"></span>
+      <span id="temp"></span>
+    </div>
+    <p id="desc"></p>
+    <p class="info" id="hum"></p>
+    <p class="info muted" id="past"></p>
+    <div class="seg unit" role="group" data-i18n-aria="unit">
+      <button type="button" id="unitC" aria-pressed="true">°C</button>
+      <button type="button" id="unitF" aria-pressed="false">°F</button>
+    </div>
+    <h2 data-i18n="forecast"></h2>
+    <ul id="forecast"></ul>
+  </section>
+  <footer>
+    <span data-i18n="credits"></span>
+    <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
+  </footer>
+</main>
+<script>
+'use strict';
+/* ---------- Textos en cuatro idiomas ---------- */
+const I18N = {
+  es: {
+    title: 'Clima', placeholder: 'Ciudad o lugar', search: 'Buscar',
+    useLocation: 'Usar mi ubicación', humidity: 'Humedad',
+    yearAgo: 'Hace un año', noYearAgo: 'Sin dato de hace un año',
+    forecast: 'Próximos 7 días', today: 'Hoy', loading: 'Cargando…',
+    offline: 'Sin conexión a internet.',
+    offlineSaved: 'Se muestra el último dato guardado:',
+    noSaved: 'No hay datos guardados.',
+    notFound: 'No se encontró ese lugar. Prueba con otro nombre.',
+    locDenied: 'No se permitió la ubicación. Escribe un lugar en el cuadro de búsqueda.',
+    locUnsupported: 'Este dispositivo no puede dar su ubicación. Usa la búsqueda.',
+    error: 'No se pudieron cargar los datos. Inténtalo más tarde.',
+    myLocation: 'Mi ubicación', credits: 'Datos del clima:',
+    min: 'mín', max: 'máx',
+    start: 'Busca un lugar o usa tu ubicación.',
+    language: 'Idioma', unit: 'Unidad',
+    w_clear: 'Despejado', w_mostlyClear: 'Mayormente despejado',
+    w_partly: 'Parcialmente nublado', w_overcast: 'Nublado', w_fog: 'Niebla',
+    w_drizzle: 'Llovizna', w_freezingDrizzle: 'Llovizna helada',
+    w_rain: 'Lluvia', w_freezingRain: 'Lluvia helada', w_snow: 'Nieve',
+    w_snowGrains: 'Granos de nieve', w_showers: 'Chubascos',
+    w_snowShowers: 'Chubascos de nieve', w_thunder: 'Tormenta',
+    w_thunderHail: 'Tormenta con granizo', w_unknown: 'Sin datos'
+  },
+  en: {
+    title: 'Weather', placeholder: 'City or place', search: 'Search',
+    useLocation: 'Use my location', humidity: 'Humidity',
+    yearAgo: 'One year ago', noYearAgo: 'No data from one year ago',
+    forecast: 'Next 7 days', today: 'Today', loading: 'Loading…',
+    offline: 'No internet connection.',
+    offlineSaved: 'Showing the last saved data from:',
+    noSaved: 'No saved data.',
+    notFound: 'Place not found. Try another name.',
+    locDenied: 'Location was not allowed. Type a place in the search box.',
+    locUnsupported: 'This device cannot give its location. Use the search box.',
+    error: 'Could not load the data. Try again later.',
+    myLocation: 'My location', credits: 'Weather data by',
+    min: 'min', max: 'max',
+    start: 'Search for a place or use your location.',
+    language: 'Language', unit: 'Unit',
+    w_clear: 'Clear', w_mostlyClear: 'Mostly clear',
+    w_partly: 'Partly cloudy', w_overcast: 'Overcast', w_fog: 'Fog',
+    w_drizzle: 'Drizzle', w_freezingDrizzle: 'Freezing drizzle',
+    w_rain: 'Rain', w_freezingRain: 'Freezing rain', w_snow: 'Snow',
+    w_snowGrains: 'Snow grains', w_showers: 'Rain showers',
+    w_snowShowers: 'Snow showers', w_thunder: 'Thunderstorm',
+    w_thunderHail: 'Thunderstorm with hail', w_unknown: 'No data'
+  },
+  de: {
+    title: 'Wetter', placeholder: 'Stadt oder Ort', search: 'Suchen',
+    useLocation: 'Meinen Standort verwenden', humidity: 'Luftfeuchtigkeit',
+    yearAgo: 'Vor einem Jahr', noYearAgo: 'Keine Daten von vor einem Jahr',
+    forecast: 'Nächste 7 Tage', today: 'Heute', loading: 'Wird geladen…',
+    offline: 'Keine Internetverbindung.',
+    offlineSaved: 'Zuletzt gespeicherte Daten von:',
+    noSaved: 'Keine gespeicherten Daten.',
+    notFound: 'Ort nicht gefunden. Versuche einen anderen Namen.',
+    locDenied: 'Standort nicht erlaubt. Gib einen Ort in das Suchfeld ein.',
+    locUnsupported: 'Dieses Gerät kann den Standort nicht ermitteln. Nutze die Suche.',
+    error: 'Die Daten konnten nicht geladen werden. Versuche es später erneut.',
+    myLocation: 'Mein Standort', credits: 'Wetterdaten von',
+    min: 'min', max: 'max',
+    start: 'Suche einen Ort oder nutze deinen Standort.',
+    language: 'Sprache', unit: 'Einheit',
+    w_clear: 'Klar', w_mostlyClear: 'Überwiegend klar',
+    w_partly: 'Teilweise bewölkt', w_overcast: 'Bedeckt', w_fog: 'Nebel',
+    w_drizzle: 'Nieselregen', w_freezingDrizzle: 'Gefrierender Nieselregen',
+    w_rain: 'Regen', w_freezingRain: 'Gefrierender Regen', w_snow: 'Schnee',
+    w_snowGrains: 'Schneegriesel', w_showers: 'Regenschauer',
+    w_snowShowers: 'Schneeschauer', w_thunder: 'Gewitter',
+    w_thunderHail: 'Gewitter mit Hagel', w_unknown: 'Keine Daten'
+  },
+  it: {
+    title: 'Meteo', placeholder: 'Città o luogo', search: 'Cerca',
+    useLocation: 'Usa la mia posizione', humidity: 'Umidità',
+    yearAgo: 'Un anno fa', noYearAgo: 'Nessun dato di un anno fa',
+    forecast: 'Prossimi 7 giorni', today: 'Oggi', loading: 'Caricamento…',
+    offline: 'Nessuna connessione a internet.',
+    offlineSaved: 'Ultimi dati salvati del:',
+    noSaved: 'Nessun dato salvato.',
+    notFound: 'Luogo non trovato. Prova un altro nome.',
+    locDenied: 'Posizione non consentita. Scrivi un luogo nella casella di ricerca.',
+    locUnsupported: 'Questo dispositivo non può dare la posizione. Usa la ricerca.',
+    error: 'Impossibile caricare i dati. Riprova più tardi.',
+    myLocation: 'La mia posizione', credits: 'Dati meteo di',
+    min: 'min', max: 'max',
+    start: 'Cerca un luogo o usa la tua posizione.',
+    language: 'Lingua', unit: 'Unità',
+    w_clear: 'Sereno', w_mostlyClear: 'Prevalentemente sereno',
+    w_partly: 'Parzialmente nuvoloso', w_overcast: 'Coperto', w_fog: 'Nebbia',
+    w_drizzle: 'Pioggerella', w_freezingDrizzle: 'Pioggerella gelata',
+    w_rain: 'Pioggia', w_freezingRain: 'Pioggia gelata', w_snow: 'Neve',
+    w_snowGrains: 'Granelli di neve', w_showers: 'Rovesci di pioggia',
+    w_snowShowers: 'Rovesci di neve', w_thunder: 'Temporale',
+    w_thunderHail: 'Temporale con grandine', w_unknown: 'Nessun dato'
+  }
+};
+const LANG_NAMES = { es: 'Español', en: 'English', de: 'Deutsch', it: 'Italiano' };
+// Idiomas que se escriben de derecha a izquierda (por si añades uno)
+const RTL = ['ar', 'he', 'fa', 'ur'];
+/* ---------- Códigos de clima (estándar WMO que usa Open-Meteo) ---------- */
+// código: [clave de texto, emoji de día, emoji de noche]
+const CODES = {
+  0: ['clear', '☀️', '🌙'], 1: ['mostlyClear', '🌤️', '🌙'],
+  2: ['partly', '⛅', '☁️'], 3: ['overcast', '☁️', '☁️'],
+  45: ['fog', '🌫️', '🌫️'], 48: ['fog', '🌫️', '🌫️'],
+  51: ['drizzle', '🌦️', '🌧️'], 53: ['drizzle', '🌦️', '🌧️'], 55: ['drizzle', '🌦️', '🌧️'],
+  56: ['freezingDrizzle', '🌧️', '🌧️'], 57: ['freezingDrizzle', '🌧️', '🌧️'],
+  61: ['rain', '🌧️', '🌧️'], 63: ['rain', '🌧️', '🌧️'], 65: ['rain', '🌧️', '🌧️'],
+  66: ['freezingRain', '🌧️', '🌧️'], 67: ['freezingRain', '🌧️', '🌧️'],
+  71: ['snow', '🌨️', '🌨️'], 73: ['snow', '🌨️', '🌨️'], 75: ['snow', '🌨️', '🌨️'],
+  77: ['snowGrains', '🌨️', '🌨️'],
+  80: ['showers', '🌦️', '🌧️'], 81: ['showers', '🌦️', '🌧️'], 82: ['showers', '🌦️', '🌧️'],
+  85: ['snowShowers', '🌨️', '🌨️'], 86: ['snowShowers', '🌨️', '🌨️'],
+  95: ['thunder', '⛈️', '⛈️'], 96: ['thunderHail', '⛈️', '⛈️'], 99: ['thunderHail', '⛈️', '⛈️']
+};
+/* ---------- Estado de la app ---------- */
+let lang = 'en';
+let unit = 'C';        // 'C' o 'F'
+let current = null;    // datos que se ven en pantalla
+let statusState = null;
+const $ = id => document.getElementById(id);
+const t = key => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+/* ---------- Guardado en el dispositivo (localStorage) ---------- */
+// Se usa try/catch porque algunos modos privados bloquean el guardado
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin guardado */ } }
+};
+function readJson(key) {
+  try { return JSON.parse(store.get(key) || 'null'); } catch (e) { return null; }
+}
+/* ---------- Idioma ---------- */
+function detectLang() {
+  const saved = store.get('wx_lang');
+  if (saved && I18N[saved]) return saved;
+  const list = navigator.languages && navigator.languages.length
+    ? navigator.languages : [navigator.language];
+  for (const l of list) {
+    const code = (l || '').slice(0, 2).toLowerCase();
+    if (I18N[code]) return code;
+  }
+  return 'en'; // idioma de respaldo
+}
+function setLang(l) {
+  lang = l;
+  store.set('wx_lang', l);
+  document.documentElement.lang = l;
+  document.documentElement.dir = RTL.includes(l) ? 'rtl' : 'ltr';
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(e => { e.placeholder = t(e.dataset.i18nPlaceholder); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAria)); });
+  document.querySelectorAll('#langs button').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.lang === l));
+  });
+  renderStatus();
+  render();
+}
+function buildLangButtons() {
+  const box = $('langs');
+  Object.keys(I18N).forEach(code => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.lang = code;
+    b.textContent = code.toUpperCase();
+    b.setAttribute('aria-label', LANG_NAMES[code]);
+    b.addEventListener('click', () => setLang(code));
+    box.appendChild(b);
+  });
+}
+/* ---------- Mensajes ---------- */
+function setStatus(keys, type, savedAt) {
+  statusState = keys ? { keys, type: type || 'info', savedAt: savedAt || null } : null;
+  renderStatus();
+}
+function renderStatus() {
+  const box = $('status');
+  if (!statusState) { box.hidden = true; box.textContent = ''; return; }
+  let text = statusState.keys.map(k => t(k)).join(' ');
+  if (statusState.savedAt) text += ' ' + fmtDateTime(statusState.savedAt);
+  box.textContent = text;
+  box.className = statusState.type === 'warn' ? 'warn' : '';
+  box.hidden = false;
+}
+/* ---------- Formatos ---------- */
+function fmtDateTime(ms) {
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms));
+}
+function fmtTemp(c) {
+  if (c === null || c === undefined) return '–';
+  const v = unit === 'C' ? c : c * 9 / 5 + 32;
+  return Math.round(v) + '°';
+}
+function describe(code, isDay) {
+  const item = CODES[code];
+  if (!item) return { text: t('w_unknown'), icon: '❓' };
+  return { text: t('w_' + item[0]), icon: isDay === 0 ? item[2] : item[1] };
+}
+/* ---------- Red ---------- */
+async function fetchJson(url) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+// Servicio 1: búsqueda de lugares
+async function searchPlace(text) {
+  const url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(text) +
+              '&count=1&language=' + lang + '&format=json';
+  const data = await fetchJson(url);
+  if (!data.results || !data.results.length) return null;
+  const r = data.results[0];
+  const name = [r.name, r.admin1, r.country].filter((v, i, a) => v && a.indexOf(v) === i).join(', ');
+  return { name, lat: r.latitude, lon: r.longitude };
+}
+// Servicio 3: historial (misma fecha, hace un año)
+async function loadPast(place, timeStr) {
+  const parts = timeStr.slice(0, 10).split('-').map(Number);
+  const y = parts[0] - 1, m = parts[1];
+  const d = (parts[1] === 2 && parts[2] === 29) ? 28 : parts[2];
+  const ds = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const url = 'https://archive-api.open-meteo.com/v1/archive?latitude=' + place.lat +
+              '&longitude=' + place.lon + '&start_date=' + ds + '&end_date=' + ds +
+              '&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min&timezone=auto';
+  const a = await fetchJson(url);
+  const day = a.daily || {};
+  const mean = day.temperature_2m_mean ? day.temperature_2m_mean[0] : null;
+  if (mean === null || mean === undefined) return null;
+  return { mean, max: day.temperature_2m_max[0], min: day.temperature_2m_min[0] };
+}
+// Servicio 2: pronóstico (siempre en °C; la conversión a °F se hace en la app)
+async function loadWeather(place) {
+  setStatus(['loading']);
+  let w;
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + place.lat +
+      '&longitude=' + place.lon +
+      '&current=temperature_2m,relative_humidity_2m,weather_code,is_day' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min' +
+      '&forecast_days=7&timezone=auto';
+    w = await fetchJson(url);
+  } catch (e) { handleFail(); return; }
+  let past = null;
+  try { past = await loadPast(place, w.current.time); } catch (e) { past = null; }
+  current = {
+    place,
+    savedAt: Date.now(),
+    now: {
+      temp: w.current.temperature_2m,
+      hum: w.current.relative_humidity_2m,
+      code: w.current.weather_code,
+      isDay: w.current.is_day
+    },
+    daily: w.daily.time.map((date, i) => ({
+      date,
+      code: w.daily.weather_code[i],
+      max: w.daily.temperature_2m_max[i],
+      min: w.daily.temperature_2m_min[i]
+    })),
+    past
+  };
+  store.set('wx_place', JSON.stringify(place));
+  store.set('wx_last', JSON.stringify(current));
+  setStatus(null);
+  render();
+}
+// Error de red: muestra mensaje y el último dato guardado
+function handleFail() {
+  if (!current) current = readJson('wx_last');
+  render();
+  const first = navigator.onLine ? 'error' : 'offline';
+  if (current) {
+    setStatus([first, 'offlineSaved'], 'warn', current.savedAt);
+  } else {
+    setStatus(navigator.onLine ? [first] : [first, 'noSaved'], 'warn');
+  }
+}
+/* ---------- Dibujo de la pantalla ---------- */
+function render() {
+  const box = $('weather');
+  if (!current) { box.hidden = true; return; }
+  box.hidden = false;
+  $('placeName').textContent = current.place.isGeo ? t('myLocation') : current.place.name;
+  const info = describe(current.now.code, current.now.isDay);
+  $('icon').textContent = info.icon;
+  $('temp').textContent = fmtTemp(current.now.temp).replace('°', '°' + unit);
+  $('desc').textContent = info.text;
+  $('hum').textContent = t('humidity') + ': ' + current.now.hum + '%';
+  // Temperatura de hace un año
+  if (current.past) {
+    $('past').textContent = t('yearAgo') + ': ' + fmtTemp(current.past.mean) +
+      ' (' + t('min') + ' ' + fmtTemp(current.past.min) + ' · ' + t('max') + ' ' + fmtTemp(current.past.max) + ')';
+  } else {
+    $('past').textContent = t('noYearAgo');
+  }
+  $('unitC').setAttribute('aria-pressed', String(unit === 'C'));
+  $('unitF').setAttribute('aria-pressed', String(unit === 'F'));
+  // Pronóstico de 7 días
+  const list = $('forecast');
+  list.textContent = '';
+  const dayFmt = new Intl.DateTimeFormat(lang, { weekday: 'long' });
+  const dateFmt = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' });
+  current.daily.forEach((d, i) => {
+    const p = d.date.split('-').map(Number);
+    const date = new Date(p[0], p[1] - 1, p[2]);
+    const di = describe(d.code, 1);
+    const li = document.createElement('li');
+    const left = document.createElement('div');
+    const day = document.createElement('div');
+    day.className = 'day';
+    day.textContent = i === 0 ? t('today') : dayFmt.format(date);
+    const sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.textContent = dateFmt.format(date) + ' · ' + di.text;
+    left.append(day, sub);
+    const ico = document.createElement('div');
+    ico.className = 'ico';
+    ico.setAttribute('aria-hidden', 'true');
+    ico.textContent = di.icon;
+    const temps = document.createElement('div');
+    temps.className = 'temps';
+    temps.textContent = fmtTemp(d.max) + ' / ' + fmtTemp(d.min);
+    li.append(left, ico, temps);
+    list.appendChild(li);
+  });
+}
+/* ---------- Eventos ---------- */
+$('searchForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const text = $('q').value.trim();
+  if (!text) return;
+  setStatus(['loading']);
+  let place;
+  try { place = await searchPlace(text); } catch (e) { handleFail(); return; }
+  if (!place) { setStatus(['notFound'], 'warn'); return; }
+  await loadWeather(place);
+});
+$('geoBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    setStatus(['locUnsupported'], 'warn');
+    $('q').focus();
+    return;
+  }
+  setStatus(['loading']);
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      // Se redondea a 2 decimales (unos 1 km) para guardar menos precisión
+      const place = {
+        isGeo: true,
+        lat: Math.round(pos.coords.latitude * 100) / 100,
+        lon: Math.round(pos.coords.longitude * 100) / 100
+      };
+      loadWeather(place);
+    },
+    () => { setStatus(['locDenied'], 'warn'); $('q').focus(); },
+    { timeout: 10000, maximumAge: 600000 }
+  );
+});
+$('unitC').addEventListener('click', () => { unit = 'C'; render(); });
+$('unitF').addEventListener('click', () => { unit = 'F'; render(); });
+/* ---------- Inicio ---------- */
+buildLangButtons();
+setLang(detectLang());
+const savedPlace = readJson('wx_place');
+if (savedPlace) {
+  current = readJson('wx_last'); // muestra lo guardado mientras carga
+  render();
+  loadWeather(savedPlace);
+} else {
+  setStatus(['start']);
+}
+/* ---------- Service worker ---------- */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* sin service worker */ });
+  });
+}
+</script>
+</body>
+</html>
