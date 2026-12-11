@@ -1,1 +1,15 @@
-{"background_color":"#f3f6fb","description":"Weather / Clima / Wetter / Meteo","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icons/icon-maskable-512.png","type":"image/png"}],"name":"Clima – Weather","scope":"./","short_name":"Clima","start_url":"./","theme_color":"#1d6fd6"}
+{
+  "name": "Clima – Weather",
+  "short_name": "Clima",
+  "description": "Weather / Clima / Wetter / Meteo / Tempo",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef6ef",
+  "theme_color": "#1f7a3d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

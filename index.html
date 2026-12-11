@@ -5,23 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Clima</title>
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1d6fd6">
+  <meta name="theme-color" content="#1f7a3d" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1810" media="(prefers-color-scheme: dark)">
+  <!-- OpenStreetMap exige enviar el origen de la página (Referer) al pedir mapas -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="apple-mobile-web-app-title" content="Clima">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <style>
-    /* Colores del modo claro */
+    /* Verde monocromático, modo claro */
     :root {
-      --bg: #f3f6fb; --card: #ffffff; --text: #101828; --muted: #475467;
-      --accent: #1d5fbf; --accent-text: #ffffff; --border: #d0d5dd;
-      --warn-bg: #fff4d6; --warn-text: #5c4300;
+      --bg: #eef6ef; --card: #f9fcf9; --text: #0f2a18; --muted: #3d5c46;
+      --accent: #1f7a3d; --accent-text: #ffffff; --border: #b3d3bb;
+      --warn-bg: #d3ecd9; --warn-text: #0b3318; --map-bg: #dcebde;
+      /* Tiñe de verde el mapa base y los emojis. Si el tono no te gusta, cambia hue-rotate. */
+      --base-filter: grayscale(1) sepia(.6) hue-rotate(80deg) saturate(1.3);
+      --emoji-filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(1.6);
     }
-    /* Colores del modo oscuro (según el dispositivo) */
+    /* Verde monocromático, modo oscuro (según el dispositivo) */
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0b1220; --card: #162033; --text: #f2f4f7; --muted: #c0c8d6;
-        --accent: #7db4ff; --accent-text: #0b1220; --border: #344054;
-        --warn-bg: #3a2f0b; --warn-text: #ffe9a8;
+        --bg: #0a1810; --card: #112519; --text: #e3f3e7; --muted: #a6c7ae;
+        --accent: #5fd08a; --accent-text: #06200f; --border: #2c5a3b;
+        --warn-bg: #1f4d2f; --warn-text: #e3f3e7; --map-bg: #0e2116;
+        --base-filter: grayscale(1) invert(1) sepia(.6) hue-rotate(80deg) saturate(1.3) brightness(.7);
+        --emoji-filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(1.6) brightness(1.15);
       }
     }
     * { box-sizing: border-box; }
@@ -33,32 +41,35 @@
                env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
     main { max-width: 480px; margin: 0 auto; padding: 16px; }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     h1 { font-size: 1.4rem; margin: 0; }
     .seg { display: inline-flex; border: 2px solid var(--accent); border-radius: 10px; overflow: hidden; }
     .seg button {
       background: transparent; color: var(--accent); border: 0;
-      min-height: 44px; min-width: 44px; padding: 0 10px; font: inherit; font-weight: 600;
+      min-height: 44px; min-width: 40px; padding: 0 7px; font: inherit; font-weight: 600;
     }
     .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
     form { display: flex; gap: 8px; margin-top: 16px; }
     input[type="search"] {
       flex: 1; min-width: 0; min-height: 48px; padding: 0 12px; font: inherit;
       color: var(--text); background: var(--card);
-      border: 2px solid var(--border); border-radius: 10px;
+      border: 2px solid var(--accent); border-radius: 10px;
     }
     .btn {
       min-height: 48px; padding: 0 16px; font: inherit; font-weight: 600;
       color: var(--accent-text); background: var(--accent);
       border: 0; border-radius: 10px;
     }
-    #geoBtn { width: 100%; margin-top: 8px; }
-    #status { margin: 12px 0 0; padding: 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
-    #status.warn { background: var(--warn-bg); color: var(--warn-text); border-color: transparent; }
+    .btn:disabled { opacity: .45; }
+    #geoBtn, #radarBtn { width: 100%; margin-top: 8px; }
+    .msg { margin: 12px 0 0; padding: 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
+    .msg.warn { background: var(--warn-bg); color: var(--warn-text); border: 2px solid var(--accent); }
     #weather { margin-top: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
     #placeName { font-size: 1.2rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
     .now { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
     #icon { font-size: 4rem; line-height: 1; }
+    #icon, .ico { filter: var(--emoji-filter); }
     #temp { font-size: 4rem; font-weight: 700; line-height: 1; }
     #desc { font-size: 1.2rem; margin: 8px 0 0; }
     .muted { color: var(--muted); }
@@ -71,8 +82,41 @@
     .sub { font-size: 0.85rem; color: var(--muted); }
     .ico { font-size: 1.8rem; }
     .temps { font-weight: 600; text-align: end; min-width: 4.5rem; }
+
+    /* Radar */
+    #map {
+      position: relative; width: 100%; height: 320px; overflow: hidden;
+      border: 2px solid var(--accent); border-radius: 14px; background: var(--map-bg);
+    }
+    .layer { position: absolute; inset: 0; }
+    #baseLayer { filter: var(--base-filter); }
+    .layer img {
+      position: absolute; width: 256px; height: 256px; max-width: none;
+      user-select: none; -webkit-user-drag: none; pointer-events: none;
+    }
+    .frame { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
+    #marker {
+      position: absolute; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--accent); border: 3px solid var(--card);
+      box-shadow: 0 0 0 2px var(--accent); transform: translate(-50%, -50%);
+    }
+    .pill {
+      position: absolute; top: 8px; left: 8px; padding: 4px 10px; border-radius: 999px;
+      background: var(--card); color: var(--text); border: 2px solid var(--accent);
+      font-size: 0.85rem; font-weight: 600;
+    }
+    .zoom { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .zoom button { width: 44px; min-height: 44px; padding: 0; font-size: 1.5rem; line-height: 1; }
+    .attr {
+      position: absolute; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px;
+      background: var(--card); color: var(--text); border-top-left-radius: 6px;
+    }
+    .attr a, footer a { color: var(--accent); }
+    .ctrl { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .ctrl .btn { width: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+    #slider { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent); }
     footer { margin: 20px 0 8px; font-size: 0.8rem; color: var(--muted); text-align: center; }
-    footer a { color: var(--accent); }
+    footer p { margin: 4px 0; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -83,14 +127,17 @@
     <!-- Botones de idioma -->
     <div class="seg" id="langs" role="group" data-i18n-aria="language"></div>
   </header>
+
   <!-- Cuadro de búsqueda -->
   <form id="searchForm">
     <input type="search" id="q" data-i18n-placeholder="placeholder" data-i18n-aria="placeholder" autocomplete="off">
     <button class="btn" type="submit" data-i18n="search"></button>
   </form>
   <button class="btn" id="geoBtn" type="button" data-i18n="useLocation"></button>
+
   <!-- Mensajes -->
-  <p id="status" role="status" hidden></p>
+  <p id="status" class="msg" role="status" hidden></p>
+
   <!-- Pantalla del clima -->
   <section id="weather" hidden>
     <p id="placeName"></p>
@@ -101,21 +148,61 @@
     <p id="desc"></p>
     <p class="info" id="hum"></p>
     <p class="info muted" id="past"></p>
+
     <div class="seg unit" role="group" data-i18n-aria="unit">
       <button type="button" id="unitC" aria-pressed="true">°C</button>
       <button type="button" id="unitF" aria-pressed="false">°F</button>
     </div>
+
+    <!-- Radar de lluvia (solo carga si pulsas el botón) -->
+    <h2 data-i18n="radarTitle"></h2>
+    <button class="btn" id="radarBtn" type="button" aria-expanded="false" aria-controls="radarBox"></button>
+    <div id="radarBox" hidden>
+      <p id="radarMsg" class="msg" role="status" hidden></p>
+      <div id="mapWrap" hidden>
+        <div id="map">
+          <div id="baseLayer" class="layer"></div>
+          <div id="frameLayer" class="layer"></div>
+          <div id="marker"></div>
+          <div id="frameTime" class="pill"></div>
+          <div class="zoom">
+            <button class="btn" id="zoomIn" type="button">+</button>
+            <button class="btn" id="zoomOut" type="button">−</button>
+          </div>
+          <div class="attr">
+            © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+            · <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>
+          </div>
+        </div>
+        <div class="ctrl">
+          <button class="btn" id="playBtn" type="button"></button>
+          <input type="range" id="slider" min="0" max="0" value="0" step="1">
+        </div>
+      </div>
+      <p id="radarHint" class="sub" data-i18n="radarHint"></p>
+    </div>
+
     <h2 data-i18n="forecast"></h2>
     <ul id="forecast"></ul>
   </section>
+
   <footer>
-    <span data-i18n="credits"></span>
-    <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
+    <p>
+      <span data-i18n="credits"></span>
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> ·
+      <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer.com</a>
+    </p>
+    <p>
+      <span data-i18n="mapCredit"></span>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+    </p>
   </footer>
 </main>
+
 <script>
 'use strict';
-/* ---------- Textos en cuatro idiomas ---------- */
+
+/* ---------- Textos en cinco idiomas ---------- */
 const I18N = {
   es: {
     title: 'Clima', placeholder: 'Ciudad o lugar', search: 'Buscar',
@@ -129,10 +216,17 @@ const I18N = {
     locDenied: 'No se permitió la ubicación. Escribe un lugar en el cuadro de búsqueda.',
     locUnsupported: 'Este dispositivo no puede dar su ubicación. Usa la búsqueda.',
     error: 'No se pudieron cargar los datos. Inténtalo más tarde.',
-    myLocation: 'Mi ubicación', credits: 'Datos del clima:',
+    myLocation: 'Mi ubicación', credits: 'Datos del clima:', mapCredit: 'Mapa:',
     min: 'mín', max: 'máx',
     start: 'Busca un lugar o usa tu ubicación.',
     language: 'Idioma', unit: 'Unidad',
+    radarTitle: 'Radar de lluvia', radarShow: 'Ver radar', radarHide: 'Ocultar radar',
+    radarLoading: 'Cargando radar…',
+    radarError: 'No se pudo cargar el radar o el mapa. Revisa tu conexión e inténtalo más tarde.',
+    radarNoData: 'No hay datos de radar disponibles ahora.',
+    radarHint: 'Las zonas de color muestran la lluvia de la última hora. Sin colores, no llueve cerca.',
+    radarLatest: 'último', radarPlay: 'Reproducir', radarPause: 'Pausar',
+    radarFrame: 'Momento del radar', zoomIn: 'Acercar', zoomOut: 'Alejar',
     w_clear: 'Despejado', w_mostlyClear: 'Mayormente despejado',
     w_partly: 'Parcialmente nublado', w_overcast: 'Nublado', w_fog: 'Niebla',
     w_drizzle: 'Llovizna', w_freezingDrizzle: 'Llovizna helada',
@@ -153,10 +247,17 @@ const I18N = {
     locDenied: 'Location was not allowed. Type a place in the search box.',
     locUnsupported: 'This device cannot give its location. Use the search box.',
     error: 'Could not load the data. Try again later.',
-    myLocation: 'My location', credits: 'Weather data by',
+    myLocation: 'My location', credits: 'Weather data by', mapCredit: 'Map:',
     min: 'min', max: 'max',
     start: 'Search for a place or use your location.',
     language: 'Language', unit: 'Unit',
+    radarTitle: 'Rain radar', radarShow: 'Show radar', radarHide: 'Hide radar',
+    radarLoading: 'Loading radar…',
+    radarError: 'Could not load the radar or the map. Check your connection and try again later.',
+    radarNoData: 'No radar data available right now.',
+    radarHint: 'Colored areas show rain from the last hour. No color means no rain nearby.',
+    radarLatest: 'latest', radarPlay: 'Play', radarPause: 'Pause',
+    radarFrame: 'Radar time', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
     w_clear: 'Clear', w_mostlyClear: 'Mostly clear',
     w_partly: 'Partly cloudy', w_overcast: 'Overcast', w_fog: 'Fog',
     w_drizzle: 'Drizzle', w_freezingDrizzle: 'Freezing drizzle',
@@ -177,10 +278,17 @@ const I18N = {
     locDenied: 'Standort nicht erlaubt. Gib einen Ort in das Suchfeld ein.',
     locUnsupported: 'Dieses Gerät kann den Standort nicht ermitteln. Nutze die Suche.',
     error: 'Die Daten konnten nicht geladen werden. Versuche es später erneut.',
-    myLocation: 'Mein Standort', credits: 'Wetterdaten von',
+    myLocation: 'Mein Standort', credits: 'Wetterdaten von', mapCredit: 'Karte:',
     min: 'min', max: 'max',
     start: 'Suche einen Ort oder nutze deinen Standort.',
     language: 'Sprache', unit: 'Einheit',
+    radarTitle: 'Regenradar', radarShow: 'Radar anzeigen', radarHide: 'Radar ausblenden',
+    radarLoading: 'Radar wird geladen…',
+    radarError: 'Radar oder Karte konnte nicht geladen werden. Prüfe deine Verbindung und versuche es später erneut.',
+    radarNoData: 'Derzeit sind keine Radardaten verfügbar.',
+    radarHint: 'Farbige Bereiche zeigen den Regen der letzten Stunde. Ohne Farbe regnet es nicht in der Nähe.',
+    radarLatest: 'neueste', radarPlay: 'Abspielen', radarPause: 'Pause',
+    radarFrame: 'Radarzeit', zoomIn: 'Vergrößern', zoomOut: 'Verkleinern',
     w_clear: 'Klar', w_mostlyClear: 'Überwiegend klar',
     w_partly: 'Teilweise bewölkt', w_overcast: 'Bedeckt', w_fog: 'Nebel',
     w_drizzle: 'Nieselregen', w_freezingDrizzle: 'Gefrierender Nieselregen',
@@ -201,10 +309,17 @@ const I18N = {
     locDenied: 'Posizione non consentita. Scrivi un luogo nella casella di ricerca.',
     locUnsupported: 'Questo dispositivo non può dare la posizione. Usa la ricerca.',
     error: 'Impossibile caricare i dati. Riprova più tardi.',
-    myLocation: 'La mia posizione', credits: 'Dati meteo di',
+    myLocation: 'La mia posizione', credits: 'Dati meteo di', mapCredit: 'Mappa:',
     min: 'min', max: 'max',
     start: 'Cerca un luogo o usa la tua posizione.',
     language: 'Lingua', unit: 'Unità',
+    radarTitle: 'Radar della pioggia', radarShow: 'Mostra radar', radarHide: 'Nascondi radar',
+    radarLoading: 'Caricamento radar…',
+    radarError: 'Impossibile caricare il radar o la mappa. Controlla la connessione e riprova più tardi.',
+    radarNoData: 'Nessun dato radar disponibile al momento.',
+    radarHint: 'Le aree colorate mostrano la pioggia dell’ultima ora. Senza colori, non piove nelle vicinanze.',
+    radarLatest: 'ultimo', radarPlay: 'Riproduci', radarPause: 'Pausa',
+    radarFrame: 'Orario del radar', zoomIn: 'Ingrandisci', zoomOut: 'Riduci',
     w_clear: 'Sereno', w_mostlyClear: 'Prevalentemente sereno',
     w_partly: 'Parzialmente nuvoloso', w_overcast: 'Coperto', w_fog: 'Nebbia',
     w_drizzle: 'Pioggerella', w_freezingDrizzle: 'Pioggerella gelata',
@@ -212,11 +327,43 @@ const I18N = {
     w_snowGrains: 'Granelli di neve', w_showers: 'Rovesci di pioggia',
     w_snowShowers: 'Rovesci di neve', w_thunder: 'Temporale',
     w_thunderHail: 'Temporale con grandine', w_unknown: 'Nessun dato'
+  },
+  pt: {
+    title: 'Clima', placeholder: 'Cidade ou local', search: 'Buscar',
+    useLocation: 'Usar minha localização', humidity: 'Umidade',
+    yearAgo: 'Há um ano', noYearAgo: 'Sem dado de há um ano',
+    forecast: 'Próximos 7 dias', today: 'Hoje', loading: 'Carregando…',
+    offline: 'Sem conexão com a internet.',
+    offlineSaved: 'Mostrando os últimos dados salvos de:',
+    noSaved: 'Não há dados salvos.',
+    notFound: 'Local não encontrado. Tente outro nome.',
+    locDenied: 'A localização não foi permitida. Digite um local na caixa de busca.',
+    locUnsupported: 'Este dispositivo não consegue informar a localização. Use a busca.',
+    error: 'Não foi possível carregar os dados. Tente novamente mais tarde.',
+    myLocation: 'Minha localização', credits: 'Dados do clima:', mapCredit: 'Mapa:',
+    min: 'mín', max: 'máx',
+    start: 'Busque um local ou use sua localização.',
+    language: 'Idioma', unit: 'Unidade',
+    radarTitle: 'Radar de chuva', radarShow: 'Ver radar', radarHide: 'Ocultar radar',
+    radarLoading: 'Carregando radar…',
+    radarError: 'Não foi possível carregar o radar ou o mapa. Verifique a conexão e tente mais tarde.',
+    radarNoData: 'Não há dados de radar disponíveis agora.',
+    radarHint: 'As áreas coloridas mostram a chuva da última hora. Sem cores, não está chovendo por perto.',
+    radarLatest: 'último', radarPlay: 'Reproduzir', radarPause: 'Pausar',
+    radarFrame: 'Momento do radar', zoomIn: 'Aproximar', zoomOut: 'Afastar',
+    w_clear: 'Céu limpo', w_mostlyClear: 'Predominantemente limpo',
+    w_partly: 'Parcialmente nublado', w_overcast: 'Nublado', w_fog: 'Neblina',
+    w_drizzle: 'Garoa', w_freezingDrizzle: 'Garoa congelante',
+    w_rain: 'Chuva', w_freezingRain: 'Chuva congelante', w_snow: 'Neve',
+    w_snowGrains: 'Grãos de neve', w_showers: 'Pancadas de chuva',
+    w_snowShowers: 'Pancadas de neve', w_thunder: 'Tempestade',
+    w_thunderHail: 'Tempestade com granizo', w_unknown: 'Sem dados'
   }
 };
-const LANG_NAMES = { es: 'Español', en: 'English', de: 'Deutsch', it: 'Italiano' };
+const LANG_NAMES = { es: 'Español', en: 'English', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
 // Idiomas que se escriben de derecha a izquierda (por si añades uno)
 const RTL = ['ar', 'he', 'fa', 'ur'];
+
 /* ---------- Códigos de clima (estándar WMO que usa Open-Meteo) ---------- */
 // código: [clave de texto, emoji de día, emoji de noche]
 const CODES = {
@@ -233,6 +380,7 @@ const CODES = {
   85: ['snowShowers', '🌨️', '🌨️'], 86: ['snowShowers', '🌨️', '🌨️'],
   95: ['thunder', '⛈️', '⛈️'], 96: ['thunderHail', '⛈️', '⛈️'], 99: ['thunderHail', '⛈️', '⛈️']
 };
+
 /* ---------- Estado de la app ---------- */
 let lang = 'en';
 let unit = 'C';        // 'C' o 'F'
@@ -240,6 +388,7 @@ let current = null;    // datos que se ven en pantalla
 let statusState = null;
 const $ = id => document.getElementById(id);
 const t = key => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+
 /* ---------- Guardado en el dispositivo (localStorage) ---------- */
 // Se usa try/catch porque algunos modos privados bloquean el guardado
 const store = {
@@ -249,6 +398,7 @@ const store = {
 function readJson(key) {
   try { return JSON.parse(store.get(key) || 'null'); } catch (e) { return null; }
 }
+
 /* ---------- Idioma ---------- */
 function detectLang() {
   const saved = store.get('wx_lang');
@@ -261,6 +411,7 @@ function detectLang() {
   }
   return 'en'; // idioma de respaldo
 }
+
 function setLang(l) {
   lang = l;
   store.set('wx_lang', l);
@@ -275,7 +426,9 @@ function setLang(l) {
   });
   renderStatus();
   render();
+  updateRadarUi();
 }
+
 function buildLangButtons() {
   const box = $('langs');
   Object.keys(I18N).forEach(code => {
@@ -288,6 +441,7 @@ function buildLangButtons() {
     box.appendChild(b);
   });
 }
+
 /* ---------- Mensajes ---------- */
 function setStatus(keys, type, savedAt) {
   statusState = keys ? { keys, type: type || 'info', savedAt: savedAt || null } : null;
@@ -299,9 +453,10 @@ function renderStatus() {
   let text = statusState.keys.map(k => t(k)).join(' ');
   if (statusState.savedAt) text += ' ' + fmtDateTime(statusState.savedAt);
   box.textContent = text;
-  box.className = statusState.type === 'warn' ? 'warn' : '';
+  box.className = 'msg' + (statusState.type === 'warn' ? ' warn' : '');
   box.hidden = false;
 }
+
 /* ---------- Formatos ---------- */
 function fmtDateTime(ms) {
   return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms));
@@ -316,6 +471,7 @@ function describe(code, isDay) {
   if (!item) return { text: t('w_unknown'), icon: '❓' };
   return { text: t('w_' + item[0]), icon: isDay === 0 ? item[2] : item[1] };
 }
+
 /* ---------- Red ---------- */
 async function fetchJson(url) {
   const ctl = new AbortController();
@@ -326,6 +482,7 @@ async function fetchJson(url) {
     return await r.json();
   } finally { clearTimeout(timer); }
 }
+
 // Servicio 1: búsqueda de lugares
 async function searchPlace(text) {
   const url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(text) +
@@ -336,6 +493,7 @@ async function searchPlace(text) {
   const name = [r.name, r.admin1, r.country].filter((v, i, a) => v && a.indexOf(v) === i).join(', ');
   return { name, lat: r.latitude, lon: r.longitude };
 }
+
 // Servicio 3: historial (misma fecha, hace un año)
 async function loadPast(place, timeStr) {
   const parts = timeStr.slice(0, 10).split('-').map(Number);
@@ -351,6 +509,7 @@ async function loadPast(place, timeStr) {
   if (mean === null || mean === undefined) return null;
   return { mean, max: day.temperature_2m_max[0], min: day.temperature_2m_min[0] };
 }
+
 // Servicio 2: pronóstico (siempre en °C; la conversión a °F se hace en la app)
 async function loadWeather(place) {
   setStatus(['loading']);
@@ -363,8 +522,10 @@ async function loadWeather(place) {
       '&forecast_days=7&timezone=auto';
     w = await fetchJson(url);
   } catch (e) { handleFail(); return; }
+
   let past = null;
   try { past = await loadPast(place, w.current.time); } catch (e) { past = null; }
+
   current = {
     place,
     savedAt: Date.now(),
@@ -386,7 +547,9 @@ async function loadWeather(place) {
   store.set('wx_last', JSON.stringify(current));
   setStatus(null);
   render();
+  if (radar.open) startRadar(); // si el radar está abierto, se centra en el nuevo lugar
 }
+
 // Error de red: muestra mensaje y el último dato guardado
 function handleFail() {
   if (!current) current = readJson('wx_last');
@@ -398,17 +561,20 @@ function handleFail() {
     setStatus(navigator.onLine ? [first] : [first, 'noSaved'], 'warn');
   }
 }
+
 /* ---------- Dibujo de la pantalla ---------- */
 function render() {
   const box = $('weather');
   if (!current) { box.hidden = true; return; }
   box.hidden = false;
+
   $('placeName').textContent = current.place.isGeo ? t('myLocation') : current.place.name;
   const info = describe(current.now.code, current.now.isDay);
   $('icon').textContent = info.icon;
   $('temp').textContent = fmtTemp(current.now.temp).replace('°', '°' + unit);
   $('desc').textContent = info.text;
   $('hum').textContent = t('humidity') + ': ' + current.now.hum + '%';
+
   // Temperatura de hace un año
   if (current.past) {
     $('past').textContent = t('yearAgo') + ': ' + fmtTemp(current.past.mean) +
@@ -416,8 +582,10 @@ function render() {
   } else {
     $('past').textContent = t('noYearAgo');
   }
+
   $('unitC').setAttribute('aria-pressed', String(unit === 'C'));
   $('unitF').setAttribute('aria-pressed', String(unit === 'F'));
+
   // Pronóstico de 7 días
   const list = $('forecast');
   list.textContent = '';
@@ -427,6 +595,7 @@ function render() {
     const p = d.date.split('-').map(Number);
     const date = new Date(p[0], p[1] - 1, p[2]);
     const di = describe(d.code, 1);
+
     const li = document.createElement('li');
     const left = document.createElement('div');
     const day = document.createElement('div');
@@ -436,18 +605,271 @@ function render() {
     sub.className = 'sub';
     sub.textContent = dateFmt.format(date) + ' · ' + di.text;
     left.append(day, sub);
+
     const ico = document.createElement('div');
     ico.className = 'ico';
     ico.setAttribute('aria-hidden', 'true');
     ico.textContent = di.icon;
+
     const temps = document.createElement('div');
     temps.className = 'temps';
     temps.textContent = fmtTemp(d.max) + ' / ' + fmtTemp(d.min);
+
     li.append(left, ico, temps);
     list.appendChild(li);
   });
 }
-/* ---------- Eventos ---------- */
+
+/* =====================================================
+   RADAR DE LLUVIA
+   - Mapa base: OpenStreetMap. Radar: RainViewer (últimas horas).
+   - Mapa propio y simple: sin librerías externas.
+   - Solo carga cuando el usuario pulsa "Ver radar".
+   ===================================================== */
+const MIN_Z = 5, MAX_Z = 7;          // RainViewer gratis: zoom máximo 7
+const MAX_FRAMES = 7;                // 7 cuadros de 10 min = última hora
+const REQUEST_BUDGET = 80;           // límite gratuito: 100 peticiones por minuto
+const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const ICON_PLAY = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 5v14l12-7z" fill="currentColor"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></svg>';
+
+const radar = {
+  open: false, all: null, host: '', frames: [], layers: [],
+  zoom: 7, idx: 0, playing: false, timer: null,
+  token: 0, buildId: 0, builtWidth: 0, msgKey: null, msgWarn: false
+};
+
+function setRadarMsg(key, warn) {
+  radar.msgKey = key;
+  radar.msgWarn = !!warn;
+  renderRadarMsg();
+}
+function renderRadarMsg() {
+  const p = $('radarMsg');
+  if (!radar.msgKey) { p.hidden = true; p.textContent = ''; }
+  else {
+    p.hidden = false;
+    p.textContent = t(radar.msgKey);
+    p.className = 'msg' + (radar.msgWarn ? ' warn' : '');
+  }
+  $('radarHint').hidden = !!radar.msgKey;
+}
+
+function updateRadarUi() {
+  $('radarBtn').textContent = t(radar.open ? 'radarHide' : 'radarShow');
+  $('radarBtn').setAttribute('aria-expanded', String(radar.open));
+  $('playBtn').innerHTML = radar.playing ? ICON_PAUSE : ICON_PLAY;
+  $('playBtn').setAttribute('aria-label', t(radar.playing ? 'radarPause' : 'radarPlay'));
+  $('slider').setAttribute('aria-label', t('radarFrame'));
+  $('zoomIn').setAttribute('aria-label', t('zoomIn'));
+  $('zoomOut').setAttribute('aria-label', t('zoomOut'));
+  renderRadarMsg();
+  showFrameLabel();
+}
+
+function updateZoomButtons() {
+  $('zoomIn').disabled = radar.zoom >= MAX_Z;
+  $('zoomOut').disabled = radar.zoom <= MIN_Z;
+}
+
+function showFrameLabel() {
+  const f = radar.frames[radar.idx];
+  if (!f) return;
+  const last = radar.frames[radar.frames.length - 1];
+  const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(new Date(f.time * 1000));
+  const mins = Math.round((last.time - f.time) / 60);
+  $('frameTime').textContent = time + ' · ' + (mins === 0 ? t('radarLatest') : '−' + mins + ' min');
+}
+
+function showFrame(i) {
+  radar.idx = i;
+  radar.layers.forEach((el, k) => { el.style.opacity = (k === i) ? '0.85' : '0'; });
+  $('slider').value = i;
+  showFrameLabel();
+}
+
+function playRadar() {
+  if (radar.playing || radar.frames.length < 2) return;
+  radar.playing = true;
+  updateRadarUi();
+  const tick = () => {
+    if (!radar.playing) return;
+    const next = (radar.idx + 1) % radar.frames.length;
+    showFrame(next);
+    // Pausa más larga en el último cuadro
+    radar.timer = setTimeout(tick, next === radar.frames.length - 1 ? 1500 : 600);
+  };
+  radar.timer = setTimeout(tick, 600);
+}
+function pauseRadar() {
+  radar.playing = false;
+  clearTimeout(radar.timer);
+  updateRadarUi();
+}
+
+// Crea una imagen de tile en su posición
+function makeTile(src, tl) {
+  const img = new Image();
+  img.alt = '';
+  img.decoding = 'async';
+  img.draggable = false;
+  img.referrerPolicy = 'strict-origin-when-cross-origin';
+  img.style.left = tl.px + 'px';
+  img.style.top = tl.py + 'px';
+  img.src = src;
+  return img;
+}
+
+// Paso 1: pide la lista de cuadros disponibles (no envía coordenadas)
+async function startRadar() {
+  if (!radar.open || !current) return;
+  const token = ++radar.token;
+  pauseRadar();
+  $('mapWrap').hidden = true;
+  setRadarMsg('radarLoading', false);
+  try {
+    const data = await fetchJson('https://api.rainviewer.com/public/weather-maps.json');
+    if (token !== radar.token) return;
+    const past = (data.radar && data.radar.past) || [];
+    if (!data.host || !past.length) { setRadarMsg('radarNoData', true); return; }
+    radar.host = data.host;
+    radar.all = past;
+    $('mapWrap').hidden = false;
+    buildMap();
+  } catch (e) {
+    if (token !== radar.token) return;
+    setRadarMsg('radarError', true);
+  }
+}
+
+// Paso 2: dibuja el mapa y los cuadros del radar
+function buildMap() {
+  if (!radar.open || !current || !radar.all) return;
+  try {
+    pauseRadar();
+    setRadarMsg(null);
+    const id = ++radar.buildId;
+    const map = $('map');
+    const w = map.clientWidth, h = map.clientHeight;
+    if (!w || !h) return;
+    radar.builtWidth = w;
+
+    // Matemática del mapa (proyección Web Mercator, tiles de 256 px)
+    const z = radar.zoom, n = Math.pow(2, z);
+    const lat = Math.max(-85.05, Math.min(85.05, current.place.lat));
+    const s = Math.sin(lat * Math.PI / 180);
+    const wx = (current.place.lon + 180) / 360 * n * 256;
+    const wy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n * 256;
+    const left = Math.round(wx - w / 2), top = Math.round(wy - h / 2);
+
+    // Lista de tiles que cubren la pantalla del mapa
+    const tiles = [];
+    for (let ty = Math.floor(top / 256); ty <= Math.floor((top + h) / 256); ty++) {
+      if (ty < 0 || ty >= n) continue;
+      for (let tx = Math.floor(left / 256); tx <= Math.floor((left + w) / 256); tx++) {
+        tiles.push({ x: ((tx % n) + n) % n, y: ty, px: tx * 256 - left, py: ty * 256 - top });
+      }
+    }
+
+    // Menos cuadros si hay muchos tiles, para no pasar el límite de peticiones
+    const nFrames = Math.max(3, Math.min(MAX_FRAMES, Math.floor(REQUEST_BUDGET / Math.max(1, tiles.length))));
+    radar.frames = radar.all.slice(-nFrames);
+
+    // Mapa base
+    const base = $('baseLayer');
+    base.textContent = '';
+    let baseErr = 0;
+    tiles.forEach(tl => {
+      const img = makeTile('https://tile.openstreetmap.org/' + z + '/' + tl.x + '/' + tl.y + '.png', tl);
+      img.addEventListener('error', () => {
+        if (id !== radar.buildId) return;
+        baseErr++;
+        if (baseErr === tiles.length) setRadarMsg('radarError', true);
+      });
+      base.appendChild(img);
+    });
+
+    // Cuadros del radar (color 2, suavizado y nieve activados)
+    const fl = $('frameLayer');
+    fl.textContent = '';
+    radar.layers = [];
+    const total = radar.frames.length * tiles.length;
+    let settled = 0, errs = 0;
+    radar.frames.forEach(f => {
+      const div = document.createElement('div');
+      div.className = 'frame';
+      tiles.forEach(tl => {
+        const src = radar.host + f.path + '/256/' + z + '/' + tl.x + '/' + tl.y + '/2/1_1.png';
+        const img = makeTile(src, tl);
+        const done = bad => {
+          if (id !== radar.buildId) return;
+          settled++;
+          if (bad) errs++;
+          if (settled === total && errs === total) setRadarMsg('radarError', true);
+        };
+        img.addEventListener('load', () => done(false));
+        img.addEventListener('error', () => done(true));
+        div.appendChild(img);
+      });
+      fl.appendChild(div);
+      radar.layers.push(div);
+    });
+
+    // Punto de tu lugar (se dibuja aquí, no se envía a nadie)
+    const mk = $('marker');
+    mk.style.left = (wx - left) + 'px';
+    mk.style.top = (wy - top) + 'px';
+
+    // Control deslizante y animación
+    const sl = $('slider');
+    sl.min = 0;
+    sl.max = radar.frames.length - 1;
+    sl.disabled = radar.frames.length < 2;
+    showFrame(radar.frames.length - 1);
+    updateZoomButtons();
+    if (!reduceMotion) playRadar();   // con "reducir movimiento" no se anima sola
+  } catch (e) {
+    setRadarMsg('radarError', true);
+  }
+}
+
+$('radarBtn').addEventListener('click', () => {
+  radar.open = !radar.open;
+  $('radarBox').hidden = !radar.open;
+  if (radar.open) { startRadar(); }
+  else { radar.token++; pauseRadar(); }
+  updateRadarUi();
+});
+$('playBtn').addEventListener('click', () => { radar.playing ? pauseRadar() : playRadar(); });
+$('slider').addEventListener('input', e => { pauseRadar(); showFrame(Number(e.target.value)); });
+
+// Zoom: espera un momento para no pedir mapas de más
+let zoomTimer = null;
+function changeZoom(d) {
+  const nz = Math.max(MIN_Z, Math.min(MAX_Z, radar.zoom + d));
+  if (nz === radar.zoom) return;
+  radar.zoom = nz;
+  updateZoomButtons();
+  clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(() => { if (radar.open && radar.all) buildMap(); }, 350);
+}
+$('zoomIn').addEventListener('click', () => changeZoom(1));
+$('zoomOut').addEventListener('click', () => changeZoom(-1));
+
+// Pausa si la app pasa a segundo plano
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseRadar(); });
+
+// Si cambia el ancho (girar el celular), redibuja el mapa
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (radar.open && radar.all && !$('mapWrap').hidden &&
+        Math.abs($('map').clientWidth - radar.builtWidth) > 20) buildMap();
+  }, 400);
+});
+
+/* ---------- Eventos de búsqueda y ubicación ---------- */
 $('searchForm').addEventListener('submit', async ev => {
   ev.preventDefault();
   const text = $('q').value.trim();
@@ -458,6 +880,7 @@ $('searchForm').addEventListener('submit', async ev => {
   if (!place) { setStatus(['notFound'], 'warn'); return; }
   await loadWeather(place);
 });
+
 $('geoBtn').addEventListener('click', () => {
   if (!navigator.geolocation) {
     setStatus(['locUnsupported'], 'warn');
@@ -479,11 +902,15 @@ $('geoBtn').addEventListener('click', () => {
     { timeout: 10000, maximumAge: 600000 }
   );
 });
+
 $('unitC').addEventListener('click', () => { unit = 'C'; render(); });
 $('unitF').addEventListener('click', () => { unit = 'F'; render(); });
+
 /* ---------- Inicio ---------- */
 buildLangButtons();
 setLang(detectLang());
+updateZoomButtons();
+
 const savedPlace = readJson('wx_place');
 if (savedPlace) {
   current = readJson('wx_last'); // muestra lo guardado mientras carga
@@ -492,6 +919,7 @@ if (savedPlace) {
 } else {
   setStatus(['start']);
 }
+
 /* ---------- Service worker ---------- */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
