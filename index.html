@@ -6,30 +6,26 @@
   <title>Clima</title>
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#1f7a3d" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1810" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#0c1510" media="(prefers-color-scheme: dark)">
   <!-- OpenStreetMap exige enviar el origen de la página (Referer) al pedir mapas -->
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="apple-mobile-web-app-title" content="Clima">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <style>
-    /* Verde monocromático, modo claro */
+    /* Verde en marcos, bordes, botones, títulos y texto. Fondos suaves. */
+    /* Modo claro */
     :root {
-      --bg: #eef6ef; --card: #f9fcf9; --text: #0f2a18; --muted: #3d5c46;
+      --bg: #eef6ef; --card: #fbfdfb; --text: #0f3d1e; --muted: #2f5d3c;
       --accent: #1f7a3d; --accent-text: #ffffff; --border: #b3d3bb;
-      --warn-bg: #d3ecd9; --warn-text: #0b3318; --map-bg: #dcebde;
-      /* Tiñe de verde el mapa base y los emojis. Si el tono no te gusta, cambia hue-rotate. */
-      --base-filter: grayscale(1) sepia(.6) hue-rotate(80deg) saturate(1.3);
-      --emoji-filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(1.6);
+      --warn-bg: #d8eedd; --warn-text: #0b3318; --map-bg: #e4ebe5;
     }
-    /* Verde monocromático, modo oscuro (según el dispositivo) */
+    /* Modo oscuro (según el dispositivo) */
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0a1810; --card: #112519; --text: #e3f3e7; --muted: #a6c7ae;
+        --bg: #0c1510; --card: #131f17; --text: #d8f3df; --muted: #9fcfae;
         --accent: #5fd08a; --accent-text: #06200f; --border: #2c5a3b;
-        --warn-bg: #1f4d2f; --warn-text: #e3f3e7; --map-bg: #0e2116;
-        --base-filter: grayscale(1) invert(1) sepia(.6) hue-rotate(80deg) saturate(1.3) brightness(.7);
-        --emoji-filter: grayscale(1) sepia(1) hue-rotate(80deg) saturate(1.6) brightness(1.15);
+        --warn-bg: #1c4a2b; --warn-text: #d8f3df; --map-bg: #17221b;
       }
     }
     * { box-sizing: border-box; }
@@ -43,7 +39,7 @@
     main { max-width: 480px; margin: 0 auto; padding: 16px; }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    h1 { font-size: 1.4rem; margin: 0; }
+    h1 { font-size: 1.4rem; margin: 0; color: var(--accent); }
     .seg { display: inline-flex; border: 2px solid var(--accent); border-radius: 10px; overflow: hidden; }
     .seg button {
       background: transparent; color: var(--accent); border: 0;
@@ -65,17 +61,16 @@
     #geoBtn, #radarBtn { width: 100%; margin-top: 8px; }
     .msg { margin: 12px 0 0; padding: 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
     .msg.warn { background: var(--warn-bg); color: var(--warn-text); border: 2px solid var(--accent); }
-    #weather { margin-top: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
-    #placeName { font-size: 1.2rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+    #weather { margin-top: 16px; background: var(--card); border: 2px solid var(--accent); border-radius: 16px; padding: 16px; }
+    #placeName { font-size: 1.2rem; font-weight: 700; margin: 0; overflow-wrap: anywhere; color: var(--accent); }
     .now { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
     #icon { font-size: 4rem; line-height: 1; }
-    #icon, .ico { filter: var(--emoji-filter); }
     #temp { font-size: 4rem; font-weight: 700; line-height: 1; }
     #desc { font-size: 1.2rem; margin: 8px 0 0; }
     .muted { color: var(--muted); }
     .info { margin: 6px 0 0; }
     .unit { margin-top: 12px; }
-    h2 { font-size: 1.1rem; margin: 20px 0 4px; }
+    h2 { font-size: 1.1rem; margin: 20px 0 4px; color: var(--accent); }
     ul { list-style: none; margin: 0; padding: 0; }
     li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
     .day { font-weight: 600; text-transform: capitalize; }
@@ -89,7 +84,6 @@
       border: 2px solid var(--accent); border-radius: 14px; background: var(--map-bg);
     }
     .layer { position: absolute; inset: 0; }
-    #baseLayer { filter: var(--base-filter); }
     .layer img {
       position: absolute; width: 256px; height: 256px; max-width: none;
       user-select: none; -webkit-user-drag: none; pointer-events: none;
@@ -97,8 +91,9 @@
     .frame { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
     #marker {
       position: absolute; width: 16px; height: 16px; border-radius: 50%;
-      background: var(--accent); border: 3px solid var(--card);
-      box-shadow: 0 0 0 2px var(--accent); transform: translate(-50%, -50%);
+      background: var(--accent); border: 3px solid #ffffff;
+      box-shadow: 0 0 0 2px var(--accent), 0 1px 5px rgba(0, 0, 0, .5);
+      transform: translate(-50%, -50%);
     }
     .pill {
       position: absolute; top: 8px; left: 8px; padding: 4px 10px; border-radius: 999px;
@@ -625,6 +620,7 @@ function render() {
    - Mapa base: OpenStreetMap. Radar: RainViewer (últimas horas).
    - Mapa propio y simple: sin librerías externas.
    - Solo carga cuando el usuario pulsa "Ver radar".
+   - Mapa y lluvia se muestran con sus colores originales.
    ===================================================== */
 const MIN_Z = 5, MAX_Z = 7;          // RainViewer gratis: zoom máximo 7
 const MAX_FRAMES = 7;                // 7 cuadros de 10 min = última hora
@@ -683,7 +679,7 @@ function showFrameLabel() {
 
 function showFrame(i) {
   radar.idx = i;
-  radar.layers.forEach((el, k) => { el.style.opacity = (k === i) ? '0.85' : '0'; });
+  radar.layers.forEach((el, k) => { el.style.opacity = (k === i) ? '1' : '0'; });
   $('slider').value = i;
   showFrameLabel();
 }
@@ -775,7 +771,7 @@ function buildMap() {
     const nFrames = Math.max(3, Math.min(MAX_FRAMES, Math.floor(REQUEST_BUDGET / Math.max(1, tiles.length))));
     radar.frames = radar.all.slice(-nFrames);
 
-    // Mapa base
+    // Mapa base (OpenStreetMap, colores originales)
     const base = $('baseLayer');
     base.textContent = '';
     let baseErr = 0;
@@ -789,7 +785,7 @@ function buildMap() {
       base.appendChild(img);
     });
 
-    // Cuadros del radar (color 2, suavizado y nieve activados)
+    // Cuadros del radar (RainViewer, colores originales)
     const fl = $('frameLayer');
     fl.textContent = '';
     radar.layers = [];

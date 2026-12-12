@@ -1,5 +1,5 @@
-// Versión 2: al subir el número, los teléfonos descargan los archivos nuevos.
-const CACHE = 'clima-v2';
+// Versión 3: al subir el número, los teléfonos descargan los archivos nuevos.
+const CACHE = 'clima-v3';
 
 // Archivos de la app que se guardan en el dispositivo
 const FILES = [
@@ -19,7 +19,7 @@ self.addEventListener('install', event => {
   );
 });
 
-// Al activar: borra cachés viejas (por ejemplo clima-v1)
+// Al activar: borra cachés viejas (por ejemplo clima-v1 y clima-v2)
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
@@ -34,7 +34,7 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Open-Meteo, RainViewer y OpenStreetMap son otros dominios: no se tocan.
-  // Así el radar nunca se guarda en la caché de la app.
+  // Así el radar y el mapa nunca se guardan en la caché de la app.
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
